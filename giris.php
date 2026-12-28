@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 
+
 require_once __DIR__ . '/config/db.php';
 require_once __DIR__ . '/includes/auth.php';
 
@@ -24,6 +25,8 @@ if (
 ) {
     $yonlendir = 'index.php';
 }
+ //azra bedirhan nesli
+
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!csrfDogrula()) {
@@ -88,6 +91,7 @@ require __DIR__ . '/includes/header.php';
                     >
                 </div>
 
+                
                 <div class="form-group">
                     <label for="sifre">Şifre</label>
                     <input
@@ -115,5 +119,7 @@ require __DIR__ . '/includes/header.php';
         </div>
     </div>
 </section>
-
+   
+ 
 <?php require __DIR__ . '/includes/footer.php'; ?>
+
