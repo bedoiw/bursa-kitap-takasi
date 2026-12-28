@@ -45,6 +45,7 @@ if ($aktifId !== null && !$ilanSahibiMi) {
 
 $istekHatasi = '';
 $mesajDegeri = '';
+//bedirhan
 
 // Takas İsteği Gönderme (POST)
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['islem'] ?? '') === 'takas_istegi') {
@@ -79,7 +80,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['islem'] ?? '') === 'takas_
         }
     }
 }
-
+//azra nesli
 // İlan sahibine bu ilana gelen bekleyen istek sayısını göster
 $ilanaGelenBekleyen = 0;
 if ($ilanSahibiMi) {
@@ -189,7 +190,7 @@ require __DIR__ . '/includes/header.php';
             <?php else: ?>
                 <div class="swap-request-box">
                     <h2>Takas İsteği Gönder</h2>
-                    <p>Elinde takas için önerebileceğin kitabı ve kampüste buluşabileceğin uygun zamanı kısaca yazabilirsin.</p>
+                    <p>Elinde takas için önerebileceğin kitabı ve kampüste buluşabileceğin uygun zamanı kısaca yazabilirsin.</p> 
 
                     <?php if ($istekHatasi !== ''): ?>
                         <div class="alert alert-hata" role="alert">
