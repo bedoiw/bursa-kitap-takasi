@@ -1,6 +1,12 @@
 <?php
 declare(strict_types=1);
 
+/**
+ * Dosya: ilan-sil.php
+ * Amaç: Kullanıcının kendi kitap ilanını güvenli bir şekilde (oturum, IDOR ve CSRF kontrolleriyle) silmesini sağlar.
+ * Not: GET isteğiyle onay ekranı gösterilir, kalıcı silme yalnızca POST isteğiyle gerçekleştirilir.
+ */
+
 require_once __DIR__ . '/config/db.php';
 require_once __DIR__ . '/includes/auth.php';
 
@@ -13,6 +19,7 @@ if (!$ilanId) {
     $ilanId = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
 }
 
+// ID geçersizse veya 0'dan küçükse hata sayfasını gösterir.
 if (!$ilanId || $ilanId <= 0) {
     kayitBulunamadiGoster($pdo, 'Silmek istediğiniz ilan numarası geçersiz.');
 }
@@ -24,10 +31,13 @@ $stmt = $pdo->prepare('SELECT id, kullanici_id, kitap_adi, yazar, fotograf_yolu 
 $stmt->execute([$ilanId]);
 $ilan = $stmt->fetch();
 
-if (!$ilan) {
+// Veritabanında bu ID'ye ait ilan bulunamazsa hata döndürür.
+if (!$ilan) 
+{
     kayitBulunamadiGoster($pdo);
 }
 
+// İlanı silmeye çalışan kişi ilanın sahibi değilse işlemi engeller.
 if ((int) $ilan['kullanici_id'] !== (int) $_SESSION['kullanici_id']) {
     yetkisizErisimGoster(
         $pdo,
@@ -37,6 +47,7 @@ if ((int) $ilan['kullanici_id'] !== (int) $_SESSION['kullanici_id']) {
 
 // 4. POST ile kalıcı silme işlemi (CSRF doğrulamalı)
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    // Formun dış kaynaklı olmadığını doğrulayarak CSRF saldırılarını önler.
     if (!csrfDogrula()) {
         flashAyarla('hata', 'Güvenlik doğrulaması (CSRF) başarısız oldu. Lütfen tekrar deneyin.');
         header('Location: ilan-detay.php?id=' . $ilanId);
@@ -47,11 +58,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $silStmt = $pdo->prepare('DELETE FROM ilanlar WHERE id = ? AND kullanici_id = ?');
     $silStmt->execute([$ilanId, (int) $_SESSION['kullanici_id']]);
 
+    // Kayıt başarıyla silindiyse sunucudaki fotoğraf dosyasını da temizler.
     if ($silStmt->rowCount() > 0) {
         eskiFotografiSil((string) $ilan['fotograf_yolu']);
         flashAyarla('basari', '“' . $ilan['kitap_adi'] . '” ilanı kalıcı olarak silindi.');
     }
 
+    // İşlem sonrası kullanıcıyı kendi ilanları sekmesine yönlendirir.
     header('Location: panelim.php?sekme=ilanlarim');
     exit;
 }
@@ -61,6 +74,7 @@ $sayfaBasligi = 'İlanı Sil';
 require __DIR__ . '/includes/header.php';
 ?>
 
+<!-- İlan Silme Onay Kartı -->
 <section class="container state-page">
     <div class="state-card state-card-danger">
         <span class="state-code">SİLME ONAYI</span>
