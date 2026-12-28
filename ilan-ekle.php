@@ -17,12 +17,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!csrfDogrula()) {
         $hatalar[] = 'Güvenlik doğrulaması (CSRF) başarısız oldu. Lütfen sayfayı yenileyip tekrar deneyin.';
     } else {
+        //Formdan gelen verileri alır; boşsa boş metin atar ve başındaki/sonundaki gereksiz boşlukları temizler. 
         $kitapAdi     = trim((string) ($_POST['kitap_adi'] ?? ''));
         $yazar        = trim((string) ($_POST['yazar'] ?? ''));
         $durum        = trim((string) ($_POST['durum'] ?? ''));
         $takasTercihi = trim((string) ($_POST['takas_tercihi'] ?? ''));
         $aciklama     = trim((string) ($_POST['aciklama'] ?? ''));
 
+        // Form verilerini doğrular ve hataları listeler.
         if ($takasTercihi === '') {
             $takasTercihi = 'Herhangi';
         }
@@ -47,6 +49,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $hatalar[] = 'Açıklama alanı en az 10, en fazla 2000 karakter olmalıdır.';
         }
 
+        // Hata yoksa fotoğrafı yükler, başarılıysa dosya yolunu alır.
         $yuklenenYol = null;
         if ($hatalar === []) {
             $yuklemeSonucu = kitapFotografiYukle($_FILES['fotograf'] ?? [], true);
@@ -57,6 +60,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         }
 
+        // Hata yoksa ilanı veritabanına kaydeder ve detay sayfasına yönlendirir.
         if ($hatalar === [] && $yuklenenYol !== null) {
             $stmt = $pdo->prepare(
                 'INSERT INTO ilanlar (kullanici_id, kitap_adi, yazar, durum, takas_tercihi, aciklama, fotograf_yolu)
