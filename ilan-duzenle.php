@@ -1,8 +1,12 @@
 <?php
+/**
+ * İlan Düzenleme Sayfası
+ * Kullanıcının kendi kitap ilanının bilgilerini ve fotoğrafını güncellemesini sağlar.
+ */
 declare(strict_types=1);
 
-require_once __DIR__ . '/config/db.php';
-require_once __DIR__ . '/includes/auth.php';
+require_once __DIR__ . '/config/db.php';      // Veritabanı bağlantısı
+require_once __DIR__ . '/includes/auth.php';  // Oturum ve yardımcı fonksiyonlar
 
 // 1. Oturum kontrolü
 girisGerekli('İlan düzenlemek için önce giriş yapmalısınız.');
@@ -13,21 +17,23 @@ if (!$ilanId && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $ilanId = filter_input(INPUT_POST, 'id', FILTER_VALIDATE_INT);
 }
 
+// Geçersiz, sıfır veya negatif ID kabul edilmez
 if (!$ilanId || $ilanId <= 0) {
     kayitBulunamadiGoster($pdo, 'Düzenlemek istediğiniz ilan numarası geçersiz.');
 }
 
-// 3. KRİTİK YETKİLENDİRME KONTROLÜ (IDOR Koruması):
-// Dosyanın en başında veritabanından ilanın kullanici_id değeri çekilir
-// ve $_SESSION['kullanici_id'] ile karşılaştırılır.
+// 3. Yetki kontrolü (IDOR koruması)
+// İlan veritabanından çekilir ve sahibinin giriş yapan kullanıcı olup olmadığına bakılır.
 $stmt = $pdo->prepare('SELECT * FROM ilanlar WHERE id = ? LIMIT 1');
 $stmt->execute([$ilanId]);
 $ilan = $stmt->fetch();
 
+// İlan yoksa "bulunamadı" sayfası gösterilir
 if (!$ilan) {
     kayitBulunamadiGoster($pdo);
 }
 
+// İlan başkasına aitse erişim engellenir
 if ((int) $ilan['kullanici_id'] !== (int) $_SESSION['kullanici_id']) {
     yetkisizErisimGoster(
         $pdo,
@@ -35,6 +41,7 @@ if ((int) $ilan['kullanici_id'] !== (int) $_SESSION['kullanici_id']) {
     );
 }
 
+// 4. Form alanları mevcut ilan bilgileriyle doldurulur
 $hatalar = [];
 $kitapAdi     = (string) $ilan['kitap_adi'];
 $yazar        = (string) $ilan['yazar'];
@@ -43,20 +50,24 @@ $takasTercihi = (string) $ilan['takas_tercihi'];
 $aciklama     = (string) $ilan['aciklama'];
 $mevcutFoto   = (string) $ilan['fotograf_yolu'];
 
+// 5. Form gönderildiyse işlenir
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!csrfDogrula()) {
         $hatalar[] = 'Güvenlik doğrulaması (CSRF) başarısız oldu. Lütfen sayfayı yenileyip tekrar deneyin.';
     } else {
+        // Gelen değerlerin başındaki ve sonundaki boşluklar temizlenir
         $kitapAdi     = trim((string) ($_POST['kitap_adi'] ?? ''));
         $yazar        = trim((string) ($_POST['yazar'] ?? ''));
         $durum        = trim((string) ($_POST['durum'] ?? ''));
         $takasTercihi = trim((string) ($_POST['takas_tercihi'] ?? ''));
         $aciklama     = trim((string) ($_POST['aciklama'] ?? ''));
 
+        // Takas tercihi boşsa varsayılan değer atanır
         if ($takasTercihi === '') {
             $takasTercihi = 'Herhangi';
         }
 
+        // 6. Sunucu tarafı doğrulama
         if (mb_strlen($kitapAdi) < 2 || mb_strlen($kitapAdi) > 180) {
             $hatalar[] = 'Kitap adı 2 ile 180 karakter arasında olmalıdır.';
         }
@@ -65,6 +76,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $hatalar[] = 'Yazar adı 2 ile 140 karakter arasında olmalıdır.';
         }
 
+        // Durum yalnızca izin verilen seçeneklerden biri olabilir
         if (!in_array($durum, GECERLI_KITAP_DURUMLARI, true)) {
             $hatalar[] = 'Lütfen geçerli bir kitap durumu seçin.';
         }
@@ -77,6 +89,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $hatalar[] = 'Açıklama alanı en az 10, en fazla 2000 karakter olmalıdır.';
         }
 
+        // 7. Fotoğraf yükleme (yeni dosya seçilmezse eskisi korunur)
         $yeniFotoYolu = $mevcutFoto;
         $fotoDegisti = false;
 
@@ -90,6 +103,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         }
 
+        // 8. Hata yoksa ilan güncellenir
         if ($hatalar === []) {
             // Ek savunma katmanı: WHERE koşulunda kullanici_id de doğrulanır
             $guncelle = $pdo->prepare(
@@ -108,10 +122,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 (int) $_SESSION['kullanici_id'],
             ]);
 
+            // Eski fotoğraf, güncelleme yapıldıktan sonra silinir
             if ($fotoDegisti) {
                 eskiFotografiSil($mevcutFoto);
             }
 
+            // 9. Başarı mesajı ve ilan detayına yönlendirme
             flashAyarla('basari', 'İlan bilgileriniz başarıyla güncellendi.');
             header('Location: ilan-detay.php?id=' . $ilanId);
             exit;
@@ -119,11 +135,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
+// 10. Sayfa başlığı ve ortak üst kısım
 $sayfaBasligi = 'İlanı Düzenle';
 require __DIR__ . '/includes/header.php';
 ?>
 
 <section class="container page-section">
+    <?php // Sayfa yolu (breadcrumb) ?>
     <nav class="breadcrumb" aria-label="Sayfa yolu">
         <a href="panelim.php">Hesabım</a>
         <span aria-hidden="true">/</span>
@@ -138,6 +156,7 @@ require __DIR__ . '/includes/header.php';
             <p>Kitap bilgilerini veya fotoğrafını güncelleyebilirsiniz.</p>
         </div>
 
+        <?php // Hata mesajları (e() ile XSS'e karşı kaçışlanır) ?>
         <?php if ($hatalar !== []): ?>
             <div class="alert alert-hata" role="alert">
                 <ul class="error-list">
@@ -148,10 +167,12 @@ require __DIR__ . '/includes/header.php';
             </div>
         <?php endif; ?>
 
+        <?php // Dosya yükleyebilmek için enctype="multipart/form-data" gereklidir ?>
         <form method="post" action="ilan-duzenle.php?id=<?= (int) $ilanId ?>" enctype="multipart/form-data" novalidate>
             <?= csrfAlani() ?>
             <input type="hidden" name="id" value="<?= (int) $ilanId ?>">
 
+            <?php // Kitap adı ve yazar ?>
             <div class="form-row">
                 <div class="form-group">
                     <label for="kitap_adi">Kitap Adı</label>
@@ -178,6 +199,7 @@ require __DIR__ . '/includes/header.php';
                 </div>
             </div>
 
+            <?php // Kitap durumu ve takas tercihi ?>
             <div class="form-row">
                 <div class="form-group">
                     <label for="durum">Kitabın Durumu</label>
@@ -203,6 +225,7 @@ require __DIR__ . '/includes/header.php';
                 </div>
             </div>
 
+            <?php // Açıklama alanı ?>
             <div class="form-group">
                 <label for="aciklama">Açıklama ve Teslimat Notu</label>
                 <textarea
@@ -213,6 +236,7 @@ require __DIR__ . '/includes/header.php';
                 ><?= e($aciklama) ?></textarea>
             </div>
 
+            <?php // Mevcut fotoğraf önizlemesi ve yeni dosya seçimi ?>
             <div class="form-group">
                 <label for="fotograf">Kitap Fotoğrafı (Değiştirmek isterseniz seçin)</label>
                 <div class="upload-box">
@@ -232,6 +256,7 @@ require __DIR__ . '/includes/header.php';
                 </div>
             </div>
 
+            <?php // Kaydet ve iptal butonları ?>
             <div style="display:flex; flex-wrap:wrap; gap:12px; margin-top:24px;">
                 <button type="submit" class="btn btn-primary btn-lg">Değişiklikleri Kaydet</button>
                 <a href="ilan-detay.php?id=<?= (int) $ilanId ?>" class="btn btn-ghost btn-lg">İptal Et</a>
@@ -240,4 +265,5 @@ require __DIR__ . '/includes/header.php';
     </div>
 </section>
 
+<?php // Ortak alt kısım ?>
 <?php require __DIR__ . '/includes/footer.php'; ?>
